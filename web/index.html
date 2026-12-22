@@ -4,181 +4,303 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
-<title>Pick Up</title>
+<title>Pick Up: the phone court</title>
 <style>
-  :root { color-scheme: dark; --bg:#10201c; --ink:#f3efe4; --dim:#9db0a8; --go:#3ecf7a; --stop:#f0503c; --line:#2b423b; }
-  * { box-sizing: border-box; }
-  body { margin:0; min-height:100dvh; background:var(--bg); color:var(--ink); font:17px/1.45 system-ui,sans-serif; }
-  main { max-width:440px; min-height:100dvh; margin:auto; padding:max(40px,env(safe-area-inset-top)) 24px max(28px,env(safe-area-inset-bottom)); display:flex; flex-direction:column; text-align:center; }
-  h1 { font-size:34px; line-height:1.15; margin:0 0 6px; letter-spacing:-.02em; }
-  #status { color:var(--dim); margin:0; min-height:1.5em; }
-  #orb { width:132px; height:132px; margin:32px auto; border-radius:50%; background:#1c342d; border:2px solid var(--line); display:grid; place-items:center; font-size:58px; transition:border-color .2s, box-shadow .2s; }
-  .listening #orb { border-color:var(--go); box-shadow:0 0 0 10px #3ecf7a22; }
-  .talking #orb { border-color:var(--ink); box-shadow:0 0 0 14px #f3efe41c; }
-  .ringing #orb { animation:shake .5s infinite; }
-  @keyframes shake { 25% { transform:rotate(-5deg);} 75% { transform:rotate(5deg);} }
-  @media (prefers-reduced-motion:reduce) { .ringing #orb { animation:none; } }
-  #log { flex:1; min-height:120px; max-height:34dvh; overflow:auto; text-align:left; margin-bottom:20px; }
-  #log p { margin:0 0 10px; } #log .me { color:var(--dim); }
-  button, select, input { font:inherit; color:inherit; border-radius:14px; border:1px solid var(--line); background:#1c342d; padding:13px 16px; min-height:50px; }
-  button { cursor:pointer; font-weight:600; }
-  :focus-visible { outline:3px solid var(--ink); outline-offset:2px; }
-  .go { background:var(--go); border-color:var(--go); color:#07210f; width:100%; }
-  .stop { background:var(--stop); border-color:var(--stop); color:#240502; width:100%; }
-  .row { display:flex; gap:10px; margin-bottom:12px; } .row > * { flex:1; min-width:0; } .row button { flex:0 0 auto; }
-  label { display:block; text-align:left; color:var(--dim); font-size:15px; margin-bottom:12px; } label > * { width:100%; margin-top:4px; color:var(--ink); }
+  :root { --wine:#4a1222; --deep:#2d0a15; --paper:#f6ecd9; --ink:#2b1a12; --gold:#e8b04a; --soft:#d9b8a8; --red:#c22b2b; --green:#2f7d4f; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--wine); color:var(--paper); font:17px/1.45 system-ui,sans-serif; }
+  main { max-width:460px; min-height:100dvh; margin:auto; display:flex; flex-direction:column; padding:max(24px,env(safe-area-inset-top)) 20px max(24px,env(safe-area-inset-bottom)); }
+  h1,h2 { font-family:Georgia,"Times New Roman",serif; line-height:1.12; margin:0; letter-spacing:-.01em; }
+  h1 { font-size:42px; }
+  button,input { font:inherit; border-radius:12px; min-height:52px; padding:12px 18px; border:0; }
+  button { font-weight:650; cursor:pointer; background:var(--deep); color:var(--paper); }
+  :focus-visible { outline:3px solid var(--gold); outline-offset:2px; }
+  .gold { background:var(--gold); color:var(--ink); }
+  .paper { background:var(--paper); color:var(--ink); border-radius:6px; padding:26px 22px; }
+  #lobby { margin:auto 0; } #lobby p { margin:14px 0 24px; } #lobby button { width:100%; margin-top:10px; }
+  #lobby .plain { background:transparent; border:2px solid var(--ink); color:var(--ink); }
+  #codeBox { display:block; margin-bottom:14px; } #codeBox input { width:100%; border:1px solid var(--ink); background:#fff; }
+  #lobbyNote { min-height:1.5em; color:var(--soft); }
+  #court { flex:1; display:flex; flex-direction:column; min-height:0; }
+  .seats { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .seat { background:var(--deep); border-radius:14px; padding:12px; text-align:center; border:3px solid transparent; transition:border-color .15s,opacity .2s; }
+  .seat:first-child { grid-column:1/-1; padding:16px; } .seat b { display:block; } .seat span { color:var(--soft); font-size:14px; }
+  .seat i { font-style:normal; font-size:40px; line-height:1.1; display:block; } .seat:first-child i { font-size:60px; }
+  .seat.on { border-color:var(--gold); } .seat.away { opacity:.45; } .seat.rings i { animation:shake .4s infinite; }
+  .bang #judge i { animation:bang .35s 2; }
+  @keyframes shake { 25% { transform:rotate(-9deg);} 75% { transform:rotate(9deg);} }
+  @keyframes bang { 40% { transform:translateY(9px) scale(1.06);} }
+  @media (prefers-reduced-motion:reduce) { * { animation:none !important; } }
+  #status { margin:14px 0 6px; text-align:center; min-height:1.5em; color:var(--gold); }
+  #log { flex:1 1 160px; min-height:140px; max-height:38dvh; overflow:auto; margin-bottom:14px; } #log p { margin:0 0 10px; } #log b { color:var(--soft); font-weight:600; }
+  .row { display:flex; gap:10px; margin-bottom:10px; } .row input { flex:1; min-width:0; background:var(--paper); color:var(--ink); }
+  #objection { background:var(--red); color:#fff; flex:1; font-family:Georgia,serif; font-size:21px; }
+  #ruling { margin:auto 0; text-align:center; } #stamp { display:inline-block; font:700 38px/1 Georgia,serif; border:5px solid; padding:12px 16px; margin:20px 0; transform:rotate(-5deg); }
+  .guilty { color:var(--red); } .free { color:var(--green); } #sentence { font-size:20px; } #ruling button { width:100%; margin-top:10px; }
   [hidden] { display:none !important; }
 </style>
 </head>
 <body>
-<main id="app" class="ringing">
-  <h1 id="who">Unknown number</h1>
-  <p id="status" role="status">is calling you</p>
-  <div id="orb" aria-hidden="true">📞</div>
-  <div id="log" aria-live="polite"></div>
-  <div id="before">
-    <label id="codeBox">Access code<input id="code" autocomplete="off" autocapitalize="off"></label>
-    <label>His voice
-      <select id="voice"><option value="weston">Voice 1</option><option value="vincent">Voice 2</option><option value="lucian">Voice 3</option><option value="gareth">Voice 4</option><option value="bram">Voice 5</option></select>
-    </label>
-    <button class="go" id="answer">Answer</button>
-  </div>
-  <div id="during" hidden>
-    <div class="row"><button id="cut">Tap to cut in</button></div>
-    <form class="row" id="typeForm"><input id="typed" placeholder="Or type what you say" aria-label="Type what you say" autocomplete="off" maxlength="500"><button>Say</button></form>
-    <button class="stop" id="hang">Hang up</button>
-  </div>
+<main>
+  <section id="lobby">
+    <div class="paper">
+      <h1>Pick up. You've been sued.</h1>
+      <p>Judge Mama Bisi settles petty arguments over the phone. Argue out loud, and cut in whenever you like.</p>
+      <label id="codeBox">Access code<input id="code" autocomplete="off" autocapitalize="off"></label>
+      <button class="gold" id="sue">Sue someone</button>
+      <button class="plain" id="answer">Answer a charge against you</button>
+    </div>
+    <p id="lobbyNote" role="status"></p>
+  </section>
+  <section id="court" hidden>
+    <div class="seats">
+      <div class="seat" id="judge"><i aria-hidden="true">👩🏾‍⚖️</i><b>Judge Mama Bisi</b></div>
+      <div class="seat" id="you"><i aria-hidden="true">🙋🏾</i><b>You</b><span id="yourRole"></span></div>
+      <div class="seat" id="other"><i aria-hidden="true">📞</i><b id="otherName"></b><span id="otherRole"></span></div>
+    </div>
+    <p id="status" role="status"></p>
+    <div id="log" aria-live="polite"></div>
+    <div class="row"><button id="objection">Objection!</button><button id="leave">Hang up</button></div>
+    <form class="row" id="typeForm"><input id="typed" placeholder="Or type it" aria-label="Type what you say" autocomplete="off" maxlength="500"><button>Say</button></form>
+  </section>
+  <section id="ruling" class="paper" hidden>
+    <h2 id="caseName"></h2>
+    <div id="stamp"></div>
+    <p id="sentence"></p>
+    <button class="gold" id="share">Share the verdict</button>
+    <button id="again">Back to court</button>
+  </section>
 </main>
 <script>
 const $ = (id) => document.getElementById(id);
-const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
-const GREETING = "Bro, where ARE you? I've got the painting, I'm in the toilet, and somebody is knocking!";
-let audio, source, rec, history, call = 0, busy = false, micOk = !!Rec, speakDone;
+const CHARGES = [["Tunde","man"],["Amaka","woman"],["Chidi","man"],["Zainab","woman"],["Kwame","man"],["Ngozi","woman"],["Femi","man"],["Lola","woman"]];
+let audio, mic, hearing = null;
 
 $("code").value = decodeURIComponent(location.hash.slice(1)) || localStorage.code || "";
 $("codeBox").hidden = !!$("code").value;
 
-function mode(name, text) { $("app").className = name; $("status").textContent = text; }
-function line(who, text) {
-  const p = document.createElement("p");
-  p.className = who; p.textContent = (who === "me" ? "You: " : "Biggie: ") + text;
-  $("log").append(p); $("log").scrollTop = 1e9;
+/* ---- sound out ---- */
+const LOUD = Float32Array.from({ length: 256 }, (_, i) => {
+  const u = ~i & 255, size = (((u & 15) << 3) + 132 << ((u >> 4) & 7)) - 132;
+  return (u & 128 ? -size : size) / 32768;
+});
+const playing = new Set();
+let playUntil = 0;
+function sound(data, rate) {
+  const raw = atob(data), buffer = audio.createBuffer(1, raw.length, rate), out = buffer.getChannelData(0);
+  for (let i = 0; i < raw.length; i++) out[i] = LOUD[raw.charCodeAt(i)];
+  const node = audio.createBufferSource();
+  node.buffer = buffer; node.connect(audio.destination);
+  // A small head start absorbs a wobbly mobile connection.
+  playUntil = Math.max(playUntil, audio.currentTime + 0.12);
+  node.start(playUntil); playUntil += buffer.duration;
+  playing.add(node); node.onended = () => playing.delete(node);
 }
+function tone(freq, at, length, volume, type = "sine", to = freq) {
+  const o = audio.createOscillator(), g = audio.createGain();
+  o.type = type; o.frequency.setValueAtTime(freq, at); o.frequency.exponentialRampToValueAtTime(to, at + length);
+  g.gain.setValueAtTime(volume, at); g.gain.exponentialRampToValueAtTime(0.001, at + length);
+  o.connect(g).connect(audio.destination); o.start(at); o.stop(at + length);
+  playing.add(o); o.onended = () => playing.delete(o);
+}
+function gavel() {
+  const at = Math.max(playUntil, audio.currentTime + 0.05);
+  for (const t of [at, at + 0.28]) { tone(190, t, 0.16, 0.9, "triangle", 60); tone(1400, t, 0.03, 0.25, "square", 500); }
+  playUntil = at + 0.6;
+}
+function ring() {
+  const at = Math.max(playUntil, audio.currentTime + 0.1);
+  for (const t of [at, at + 0.55]) for (const f of [400, 450]) tone(f, t, 0.4, 0.16, "sine");
+  playUntil = at + 1.2;
+}
+function silence() { for (const n of playing) try { n.stop(); } catch {} playing.clear(); playUntil = 0; }
+const played = (h, turn) => new Promise((done) => (function look() {
+  if (h.turn !== turn || !playUntil || audio.currentTime >= playUntil) return done();
+  setTimeout(look, 40);
+})());
 
-function play(buffer) {
-  return new Promise((done) => {
-    source = audio.createBufferSource();
-    source.buffer = buffer; source.connect(audio.destination);
-    speakDone = done; source.onended = done; source.start();
-  });
+/* ---- sound in: the caller's own line to Deepgram ---- */
+async function openEar(h) {
+  const res = await fetch("/api/ear", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ code: h.code }) });
+  if (!res.ok) throw new Error("listening is not set up");
+  const { token } = await res.json();
+  const query = new URLSearchParams({ model: "flux-general-en", encoding: "linear16", sample_rate: mic.rate });
+  for (const word of ["Mama Bisi", "objection", "jollof", h.otherName].filter(Boolean)) query.append("keyterm", word);
+  const ear = new WebSocket(`wss://api.deepgram.com/v2/listen?${query}`, ["bearer", token]);
+  ear.binaryType = "arraybuffer";
+  await new Promise((ok, no) => { ear.onopen = ok; ear.onerror = ear.onclose = () => no(new Error("the listening line did not open")); });
+  ear.onerror = null;
+  ear.onmessage = ({ data }) => hearing === h && typeof data === "string" && heard(h, JSON.parse(data));
+  ear.onclose = () => { if (hearing === h && h.ear === ear) { h.ear = null; reconnect(h); } };
+  h.ear = ear;
 }
-function decode({ rate, pcm }) {
-  const raw = atob(pcm), n = raw.length >> 1, buffer = audio.createBuffer(1, n, rate), out = buffer.getChannelData(0);
-  for (let i = 0; i < n; i++) out[i] = ((((raw.charCodeAt(i * 2) | (raw.charCodeAt(i * 2 + 1) << 8)) << 16) >> 16)) / 32768;
-  return buffer;
+async function reconnect(h) {
+  if (h.lost++ >= 3) return status("I can't hear you any more. Type below instead");
+  try { await openEar(h); } catch { setTimeout(() => hearing === h && !h.ear && reconnect(h), 1000 * h.lost); }
 }
-function phoneVoice(text) {
-  return new Promise((done) => {
-    if (!window.speechSynthesis) return done();
-    speakDone = done;
-    const u = new SpeechSynthesisUtterance(text);
-    u.onend = u.onerror = done; speechSynthesis.speak(u);
-  });
+async function openMic() {
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+  await audio.audioWorklet.addModule("/mic.js");
+  const from = audio.createMediaStreamSource(stream), node = new AudioWorkletNode(audio, "mic");
+  node.port.onmessage = ({ data }) => hearing?.ear?.readyState === 1 && hearing.ear.send(data);
+  const mute = audio.createGain(); mute.gain.value = 0;
+  from.connect(node).connect(mute).connect(audio.destination);
+  mic = { stream, node, from, rate: audio.sampleRate };
 }
-function quiet() {
-  try { source?.stop(); } catch {}
-  window.speechSynthesis?.cancel();
-  speakDone?.();
-}
+function closeMic() { mic?.stream.getTracks().forEach((t) => t.stop()); mic?.from.disconnect(); mic?.node.disconnect(); mic = null; }
 
-function listen(id) {
-  if (id !== call || busy) return;
-  if (!micOk) return mode("listening", "Type your reply below");
-  mode("listening", "Listening. Talk to him");
-  const mine = (rec = new Rec());
-  let heard = "", fatal = false;
-  mine.lang = navigator.language?.startsWith("en") ? navigator.language : "en-US";
-  mine.interimResults = true;
-  mine.onresult = (e) => {
-    heard = [...e.results].map((r) => r[0].transcript).join(" ").trim();
-    if (id === call && !busy) $("status").textContent = heard;
-  };
-  mine.onerror = (e) => {
-    fatal = ["not-allowed", "service-not-allowed", "audio-capture", "language-not-supported"].includes(e.error);
-  };
-  mine.onend = () => {
-    if (id !== call || busy || rec !== mine) return;
-    if (heard) return say(heard, id);
-    if (fatal) { micOk = false; return mode("listening", "No microphone access. Type below, or allow the mic and reload"); }
-    setTimeout(() => rec === mine && listen(id), 300);
-  };
-  try { mine.start(); } catch { micOk = false; listen(id); }
-}
-
-async function say(text, id) {
-  if (id !== call || busy) return;
-  busy = true;
-  try { rec?.abort(); } catch {}
-  line("me", text);
-  history.push({ role: "user", content: text.slice(0, 1000) });
-  mode("", "...");
-  const began = performance.now();
-  let data, code = 0;
-  try {
-    const res = await fetch("/api/talk", { method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ code: $("code").value, history, voice: $("voice").value }) });
-    code = res.status; data = await res.json();
-  } catch {}
-  if (id !== call) return;
-  if (code !== 200) {
-    history.pop(); busy = false;
-    if (code === 401) { delete localStorage.code; $("codeBox").hidden = false; return end("Wrong access code"); }
-    if (code === 429) return end("The free AI is busy or used up for today. Try again later");
-    mode("listening", "Bad line. Say that again");
-    return setTimeout(() => listen(id), 1200);
+function heard(h, m) {
+  if (m.type === "Error") return console.error("deepgram", m.description);
+  if (m.type !== "TurnInfo") return;
+  const words = (m.transcript || "").trim();
+  if (!words) return;
+  if (m.event === "EndOfTurn") {
+    // While the court talks, a lone "yes" or "mm" is just listening noises.
+    if (h.busy && words.split(/\s+/).length < 2) return;
+    return say(h, words);
   }
-  localStorage.code = $("code").value;
-  history.push({ role: "assistant", content: data.text });
-  line("him", data.text);
-  mode("talking", `Biggie (answered in ${((performance.now() - began) / 1000).toFixed(1)}s)`);
-  await (data.audio ? play(decode(data.audio)) : phoneVoice(data.text));
-  if (id !== call) return;
-  busy = false;
-  data.hangup ? end("Biggie hung up") : listen(id);
+  if (h.busy && words.split(/\s+/).length < 2) return;
+  if (h.busy) interrupt(h);
+  light("you"); status(words);
 }
 
-function end(why) {
-  call++; busy = false; quiet();
-  try { rec?.abort(); } catch {}
-  $("during").hidden = true; $("before").hidden = false; $("answer").textContent = "Call again";
-  $("orb").textContent = "📞"; mode("", why);
+/* ---- the hearing ---- */
+function status(text) { $("status").textContent = text; }
+function light(who) { for (const s of ["judge", "you", "other"]) $(s).classList.toggle("on", s === who); }
+function write(name, text) {
+  const p = document.createElement("p"), b = document.createElement("b");
+  b.textContent = name + ": "; p.append(b, text); $("log").append(p); $("log").scrollTop = 1e9;
+}
+function seat(name, gender) {
+  $("otherName").textContent = name; $("other").classList.remove("away");
+  $("other").querySelector("i").textContent = gender === "woman" ? "🙎🏾‍♀️" : "🙎🏾‍♂️";
+}
+// Only what the caller actually heard goes on the record.
+function record(h) {
+  if (h.lines.length) h.history.push({ role: "assistant", content: h.lines.join("\n").slice(0, 2000) });
+  h.lines = [];
+}
+function interrupt(h) {
+  h.turn++; h.stop?.abort(); silence();
+  if (h.lines.length) h.lines[h.lines.length - 1] += " [cut off by the caller]";
+  record(h); h.busy = false;
+}
+function say(h, words) {
+  if (hearing !== h) return;
+  if (h.busy) interrupt(h);
+  write("You", words);
+  const last = h.history.at(-1);
+  if (last?.role === "user") last.content = (last.content + " " + words).slice(-1000);
+  else h.history.push({ role: "user", content: words.slice(0, 1000) });
+  speakCourt(h);
 }
 
-$("answer").onclick = async () => {
-  if (!$("code").value.trim()) { $("codeBox").hidden = false; return $("code").focus(); }
-  $("code").value = $("code").value.trim();
+async function speakCourt(h) {
+  const turn = ++h.turn, began = performance.now();
+  h.busy = true; h.stop = new AbortController(); light("judge"); status("...");
+  let verdict = null, spoke = false;
+  try {
+    const res = await fetch("/api/court", { method: "POST", headers: { "content-type": "application/json" }, signal: h.stop.signal,
+      body: JSON.stringify({ code: h.code, mode: h.mode, charge: h.charge, other: h.other, history: h.history.slice(-39) }) });
+    if (h.turn !== turn) return;
+    if (res.status === 401) { delete localStorage.code; $("codeBox").hidden = false; return adjourn("That access code is wrong."); }
+    if (res.status === 429) return adjourn("The AI has used up today's free allowance.");
+    if (!res.ok) throw new Error("The AI is overloaded right now.");
+    localStorage.code = h.code;
+    for await (const e of lines(res.body)) {
+      if (h.turn !== turn) return;
+      if (e.t === "gavel") { gavel(); $("court").classList.remove("bang"); void $("court").offsetWidth; $("court").classList.add("bang"); }
+      if (e.t === "call") {
+        h.other = { name: e.name, gender: e.gender };
+        await played(h, turn); ring(); seat(e.name, e.gender); $("other").classList.add("rings"); status(`Calling ${e.name}...`);
+        await played(h, turn); $("other").classList.remove("rings");
+      }
+      if (e.t === "line") {
+        await played(h, turn);
+        if (h.turn !== turn) return;
+        const name = e.who === "judge" ? "Mama Bisi" : $("otherName").textContent;
+        light(e.who); status(`${name} is talking`); write(name, e.text);
+        h.lines.push((e.who === "judge" ? "JUDGE: " : "OTHER: ") + e.text);
+      }
+      if (e.t === "sound") {
+        if (!spoke) { spoke = true; console.log(`first sound after ${Math.round(performance.now() - began)}ms`); }
+        sound(e.data, 16000);
+      }
+      if (e.t === "verdict") verdict = e;
+      if (e.t === "error") throw new Error(e.service === "deepgram voice" ? "The voice service failed." : "The AI stopped halfway.");
+    }
+    await played(h, turn);
+    if (h.turn !== turn) return;
+    record(h); h.busy = false;
+    if (verdict) return rule(h, verdict);
+    floor(h);
+  } catch (error) {
+    if (h.turn !== turn) return;
+    record(h); h.busy = false; light("you");
+    status(`${error.message} Say that again`);
+  }
+}
+function floor(h) { light("you"); status(h.ear ? "Your turn. Just talk" : "Your turn. Type below"); }
+async function* lines(body) {
+  const reader = body.pipeThrough(new TextDecoderStream()).getReader();
+  for (let buffer = "";;) {
+    const { value, done } = await reader.read();
+    if (done) return;
+    buffer += value;
+    for (let i; (i = buffer.indexOf("\n")) >= 0; buffer = buffer.slice(i + 1)) yield JSON.parse(buffer.slice(0, i));
+  }
+}
+
+async function open(mode) {
+  const code = $("code").value.trim();
+  if (!code) { $("codeBox").hidden = false; return $("code").focus(); }
   audio ||= new (window.AudioContext || window.webkitAudioContext)();
   audio.resume();
-  const id = ++call;
-  busy = true; $("log").replaceChildren();
-  history = [{ role: "user", content: "(picks up the phone)" }, { role: "assistant", content: GREETING }];
-  $("before").hidden = true; $("during").hidden = false; $("who").textContent = "Biggie"; $("orb").textContent = "🖼️";
-  mode("talking", "Connected"); line("him", GREETING);
-  let greeting;
-  try { greeting = await audio.decodeAudioData(await (await fetch(`/voices/${$("voice").value}.mp3`)).arrayBuffer()); } catch {}
-  if (id !== call) return;
-  await (greeting ? play(greeting) : phoneVoice(GREETING));
-  if (id !== call) return;
-  busy = false; listen(id);
+  const h = (hearing = { code, mode, history: [], lines: [], turn: 0, lost: 0, busy: true, other: null });
+  $("lobby").hidden = $("ruling").hidden = true; $("court").hidden = false; $("log").replaceChildren();
+  if (mode === "accused") {
+    h.charge = Math.floor(Math.random() * CHARGES.length); h.otherName = CHARGES[h.charge][0]; seat(...CHARGES[h.charge]);
+  } else { $("otherName").textContent = "Not on the call yet"; $("other").classList.add("away"); $("other").querySelector("i").textContent = "📞"; }
+  $("yourRole").textContent = mode === "accused" ? "the accused" : "the accuser";
+  $("otherRole").textContent = mode === "accused" ? "the accuser" : "the accused";
+  light("judge"); status("Connecting...");
+  let trouble = "";
+  try { await openMic(); } catch { trouble = "No microphone. Type below, or allow the mic and call again"; }
+  if (hearing !== h) return closeMic();
+  if (!trouble) try { await openEar(h); } catch (e) { console.error(e.message); trouble = "Listening isn't working. Type below instead"; }
+  if (hearing !== h) return;
+  if (trouble) write("Court clerk", trouble);
+  speakCourt(h);
+}
+function close() {
+  const h = hearing; hearing = null;
+  if (h) { h.turn++; h.stop?.abort(); h.ear?.close(); }
+  silence(); closeMic(); $("court").hidden = true;
+}
+function adjourn(why) { close(); $("lobby").hidden = false; $("lobbyNote").textContent = why; }
+function rule(h, v) {
+  const other = $("otherName").textContent, accused = h.mode === "accused" ? "You" : other;
+  $("caseName").textContent = h.mode === "accused" ? `${other} v. You` : `You v. ${other}`;
+  $("stamp").textContent = v.guilty ? "GUILTY" : "NOT GUILTY"; $("stamp").className = v.guilty ? "guilty" : "free";
+  $("sentence").textContent = v.sentence;
+  h.card = `Judge Mama Bisi has ruled: ${accused === "You" ? "I am" : accused + " is"} ${v.guilty ? "GUILTY" : "NOT GUILTY"}. ${v.sentence}`;
+  $("share").onclick = async () => {
+    try { navigator.share ? await navigator.share({ text: h.card }) : (await navigator.clipboard.writeText(h.card), $("share").textContent = "Copied"); } catch {}
+  };
+  $("share").textContent = "Share the verdict"; close(); $("ruling").hidden = false;
+}
+$("sue").onclick = () => open("sue");
+$("answer").onclick = () => open("accused");
+$("leave").onclick = () => adjourn("You hung up on the judge. Bold.");
+$("again").onclick = () => { $("ruling").hidden = true; $("lobby").hidden = false; $("lobbyNote").textContent = ""; };
+$("objection").onclick = () => {
+  const h = hearing; if (!h) return;
+  if (h.busy) interrupt(h);
+  light("you"); status("Objection! Say why");
+  const last = h.history.at(-1);
+  if (last?.role === "user") last.content += " OBJECTION!"; else h.history.push({ role: "user", content: "OBJECTION!" });
 };
-$("cut").onclick = quiet;
-$("hang").onclick = () => end("You hung up");
-$("typeForm").onsubmit = (e) => {
-  e.preventDefault();
-  const text = $("typed").value.trim();
-  if (!text || busy) return;
-  $("typed").value = ""; say(text, call);
-};
+$("typeForm").onsubmit = (e) => { e.preventDefault(); const t = $("typed").value.trim(); if (t && hearing) { $("typed").value = ""; say(hearing, t); } };
 </script>
 </body>
 </html>

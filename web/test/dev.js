@@ -1,30 +1,27 @@
-// Runs the page and the function locally: ACCESS_CODE=test OPENROUTER_API_KEY=... npm run dev
+// Runs the page and the functions locally:
+// ACCESS_CODE=test GEMINI_API_KEY=... DEEPGRAM_API_KEY=... npm run dev
 import http from "node:http";
 import { readFile } from "node:fs/promises";
-import { extname, join, normalize } from "node:path";
-import handler from "../api/talk.js";
+import { join } from "node:path";
+import court from "../api/court.js";
+import ear from "../api/ear.js";
 
 const root = join(import.meta.dirname, "..");
-const types = { ".html": "text/html; charset=utf-8", ".mp3": "audio/mpeg" };
+const api = { "/api/court": court, "/api/ear": ear };
+const pages = { "/": ["index.html", "text/html; charset=utf-8"], "/mic.js": ["mic.js", "text/javascript"] };
 http
   .createServer(async (req, res) => {
-    const path = new URL(req.url, "http://x").pathname;
-    if (path === "/api/talk") {
+    const { pathname } = new URL(req.url, "http://x");
+    if (api[pathname]) {
       let body = "";
       for await (const chunk of req) body += chunk;
       try { req.body = JSON.parse(body); } catch { req.body = {}; }
       res.status = (code) => ((res.statusCode = code), res);
       res.json = (data) => (res.setHeader("content-type", "application/json"), res.end(JSON.stringify(data)));
-      return handler(req, res);
+      return api[pathname](req, res);
     }
-    try {
-      const file = join(root, normalize(path === "/" ? "/index.html" : path));
-      if (!types[extname(file)]) throw new Error("not served");
-      res.setHeader("content-type", types[extname(file)]);
-      res.end(await readFile(file));
-    } catch {
-      res.statusCode = 404;
-      res.end("not found");
-    }
+    if (!pages[pathname]) return (res.statusCode = 404), res.end("not found");
+    res.setHeader("content-type", pages[pathname][1]);
+    res.end(await readFile(join(root, pages[pathname][0])));
   })
   .listen(process.env.PORT || 3000, "127.0.0.1", () => console.log("ready"));

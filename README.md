@@ -1,9 +1,11 @@
 # Pick Up
 
-A phone number you call to practice phone calls with funny, unpredictable AI characters.
+A courtroom in your phone. Report a petty argument, and an AI judge brings the other person onto the
+call, hears you both, and gives a verdict.
 Built for the Twilio Voice AI Hackathon (Track 2: The Voice-First NPC).
 
-**Status:** early. One character (Tony, a pizza shop owner having the worst day of his life).
+**Status:** early. The phone court runs in the browser. The phone server below still plays an earlier
+character (Tony, a pizza shop owner) and will become the court's real group call.
 
 ## How it works
 
@@ -47,14 +49,23 @@ Tests (no API key needed):
 pytest
 ```
 
-## Talk to Biggie in a browser
+## The phone court, in a browser
 
-`web/` is a small page for talking to a character by voice, without a phone number. The browser
-listens (Chrome works best), and OpenRouter's free models write and speak the replies.
+`web/` is the court itself, playable without a phone number. Judge Mama Bisi hears a petty case out
+loud: sue someone and she calls them in, or answer a charge against you.
 
-It needs two environment variables: `OPENROUTER_API_KEY`, and `ACCESS_CODE`, which visitors must
-enter. To run it locally:
+| File | What it does |
+| --- | --- |
+| `web/index.html`, `web/mic.js` | The call: microphone, voices, interruptions, verdict card |
+| `web/api/court.js` | One moment in court, streamed line by line with its voices |
+| `web/api/ear.js` | A 30-second pass so the browser can stream its microphone to Deepgram |
+| `web/lib/cast.js` | Who is in court and what the judge may do. No scripted lines |
+| `web/lib/events.js` | The form the AI fills in, read as it streams |
+| `web/lib/services.js` | Gemini and Deepgram, including what happens when a model stalls |
+
+It needs `GEMINI_API_KEY`, `DEEPGRAM_API_KEY` (created with the **Member** role, which listening
+passes require), and `ACCESS_CODE`, which visitors must enter. To run it locally:
 
 ```bash
-cd web && ACCESS_CODE=test OPENROUTER_API_KEY=your-key npm run dev
+cd web && ACCESS_CODE=test GEMINI_API_KEY=your-key DEEPGRAM_API_KEY=your-key npm run dev
 ```
