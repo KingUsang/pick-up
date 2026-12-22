@@ -19,7 +19,7 @@
 <body>
 <main>
   <h1>Which one hears you best?</h1>
-  <p>Tap start, read this in your normal voice, then tap stop.</p>
+  <p>Tap start, read this in your normal voice, then tap stop. Your recording is saved privately so we can improve the listening, then deleted.</p>
   <p id="script">Good evening ma. My brother ate my jollof rice yesterday, and he is still denying it. I kept it in the fridge with my name on it. Abeg, tell him to buy me another one before Friday.</p>
   <button id="go">Start</button>
   <p id="note" role="status"></p>
@@ -43,6 +43,10 @@ function mistakes(truth, heard) {
   return row.at(-1);
 }
 let run = null;
+async function save(code, name, body) {
+  const res = await fetch(`/api/voice?name=voice/${name}`, { method: "POST", headers: { "x-access-code": code, "content-type": "application/octet-stream" }, body });
+  if (!res.ok) throw new Error("not saved");
+}
 
 function listen([name, version, options], token, rate) {
   const box = document.createElement("section"), title = document.createElement("b"), text = document.createElement("p"), score = document.createElement("span");
@@ -76,12 +80,12 @@ async function start() {
   const node = new AudioWorkletNode(audio, "mic"), mute = audio.createGain(); mute.gain.value = 0;
   node.port.onmessage = ({ data }) => { sound.push(data); for (const e of ears) if (e.ws.readyState === 1) e.ws.send(data); };
   audio.createMediaStreamSource(stream).connect(node).connect(mute).connect(audio.destination);
-  run = { audio, stream, ears, rate, sound, track: stream.getAudioTracks()[0].getSettings() };
+  run = { code, limit: setTimeout(stop, 40000), audio, stream, ears, rate, sound, track: stream.getAudioTracks()[0].getSettings() };
   $("go").textContent = "Stop"; $("note").textContent = "Listening. Read it out loud now.";
 }
 
 async function stop() {
-  const { audio, stream, ears, rate, sound, track } = run; run = null;
+  const { code, limit, audio, stream, ears, rate, sound, track } = run; run = null; clearTimeout(limit);
   $("go").disabled = true; $("note").textContent = "Finishing...";
   // A little silence lets the last words through before the lines close.
   await new Promise((r) => setTimeout(r, 1200));
@@ -98,10 +102,16 @@ async function stop() {
   [[0, 0x52494646], [8, 0x57415645], [12, 0x666d7420], [36, 0x64617461]].forEach(([at, v]) => head.setUint32(at, v));
   [[4, 36 + bytes], [16, 16], [24, rate], [28, rate * 2], [40, bytes]].forEach(([at, v]) => head.setUint32(at, v, true));
   [[20, 1], [22, 1], [32, 2], [34, 16]].forEach(([at, v]) => head.setUint16(at, v, true));
-  $("replay").src = URL.createObjectURL(new Blob([head, ...sound], { type: "audio/wav" })); $("replay").hidden = false;
+  const wav = new Blob([head, ...sound], { type: "audio/wav" });
+  $("replay").src = URL.createObjectURL(wav); $("replay").hidden = false;
   $("copy").hidden = false; $("copy").textContent = "Copy the results";
   $("copy").onclick = async () => { await navigator.clipboard.writeText(report.join("\n\n")); $("copy").textContent = "Copied"; };
-  $("note").textContent = "Done. Play it back: do you sound clear?"; $("go").textContent = "Try again"; $("go").disabled = false;
+  const id = Date.now();
+  try {
+    await Promise.all([save(code, `${id}.wav`, wav), save(code, `${id}.txt`, new Blob([report.join("\n\n")]))]);
+    $("note").textContent = "Saved. Nothing to send. Play it back: do you sound clear?";
+  } catch { $("note").textContent = "The recording did not save. Please try once more."; }
+  $("go").textContent = "Try again"; $("go").disabled = false;
 }
 $("go").onclick = async () => {
   if (run) return stop();
