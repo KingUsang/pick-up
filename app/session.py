@@ -1,8 +1,7 @@
 """One phone call: the transcript, and turning what the caller said into a reply.
 
-The message history is append-only. Editing or trimming earlier turns would invalidate the
-model's thinking blocks, so an interruption is recorded as a note on the next user turn, or as
-a new text-only assistant turn, never by rewriting what is already there.
+The message history is append-only. An interruption is recorded as a note on the next user turn,
+or as a new assistant turn holding what was heard, never by rewriting what is already there.
 """
 
 import time

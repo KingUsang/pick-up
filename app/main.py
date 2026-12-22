@@ -17,7 +17,7 @@ from twilio.request_validator import RequestValidator
 
 from .characters import CHARACTERS, TONY
 from .config import settings
-from .llm import LLM, ClaudeLLM
+from .llm import LLM, make_llm
 from .session import CallSession
 
 log = logging.getLogger("pickup")
@@ -31,7 +31,7 @@ app.state.call_tokens = set()
 
 def get_llm() -> LLM:
     if app.state.llm is None:
-        app.state.llm = ClaudeLLM(settings.character_model, settings.character_effort)
+        app.state.llm = make_llm()
     return app.state.llm
 
 

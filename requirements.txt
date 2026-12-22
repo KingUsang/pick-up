@@ -1,4 +1,4 @@
-anthropic>=1.1
+openai>=1.60
 fastapi>=0.115
 uvicorn[standard]>=0.30
 python-multipart>=0.0.9

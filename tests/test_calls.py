@@ -8,6 +8,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.characters import TONY
+from app.llm import ChatLLM
 from app.main import app
 from app.session import FALLBACK_LINE, CallSession
 
@@ -27,7 +28,7 @@ class FakeLLM:
             if self.hang_after == i:
                 await asyncio.sleep(3600)
             await on_text(word + " ")
-        return [{"type": "text", "text": self.reply}]
+        return self.reply
 
 
 @pytest.fixture
@@ -128,3 +129,34 @@ async def test_empty_reply_never_leaves_silence():
 
     await session.respond("Hi", send)
     assert said == [FALLBACK_LINE]
+
+
+async def test_chat_llm_streams_from_an_openai_compatible_server():
+    """Real HTTP against a local stub, covering request shape and stream parsing."""
+    seen = {}
+
+    async def handle(reader, writer):
+        head = (await reader.readuntil(b"\r\n\r\n")).decode()
+        length = int(re.search(r"content-length: (\d+)", head, re.I).group(1))
+        seen.update(json.loads(await reader.readexactly(length)))
+        writer.write(b"HTTP/1.1 200 OK\r\ncontent-type: text/event-stream\r\nconnection: close\r\n\r\n")
+        for text in ("Tony's ", "Pizza!"):
+            chunk = {"id": "1", "object": "chat.completion.chunk", "created": 0, "model": "m",
+                     "choices": [{"index": 0, "delta": {"content": text}, "finish_reason": None}]}
+            writer.write(f"data: {json.dumps(chunk)}\n\n".encode())
+        writer.write(b"data: [DONE]\n\n")
+        await writer.drain()
+        writer.close()
+
+    server = await asyncio.start_server(handle, "127.0.0.1", 0)
+    port = server.sockets[0].getsockname()[1]
+    said = []
+
+    async def send(chunk):
+        said.append(chunk)
+
+    async with server:
+        llm = ChatLLM(f"http://127.0.0.1:{port}/v1", "k", ["m"])
+        reply = await llm.stream("Be Tony", [{"role": "user", "content": "Hi"}], send)
+    assert reply == "Tony's Pizza!" and said == ["Tony's ", "Pizza!"]
+    assert seen["messages"][0] == {"role": "system", "content": "Be Tony"}
