@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Pick Up</title>
+<style>
+  :root { color-scheme: dark; --bg:#10201c; --ink:#f3efe4; --dim:#9db0a8; --go:#3ecf7a; --stop:#f0503c; --line:#2b423b; }
+  * { box-sizing: border-box; }
+  body { margin:0; min-height:100dvh; background:var(--bg); color:var(--ink); font:17px/1.45 system-ui,sans-serif; }
+  main { max-width:440px; min-height:100dvh; margin:auto; padding:max(40px,env(safe-area-inset-top)) 24px max(28px,env(safe-area-inset-bottom)); display:flex; flex-direction:column; text-align:center; }
+  h1 { font-size:34px; line-height:1.15; margin:0 0 6px; letter-spacing:-.02em; }
+  #status { color:var(--dim); margin:0; min-height:1.5em; }
+  #orb { width:132px; height:132px; margin:32px auto; border-radius:50%; background:#1c342d; border:2px solid var(--line); display:grid; place-items:center; font-size:58px; transition:border-color .2s, box-shadow .2s; }
+  .listening #orb { border-color:var(--go); box-shadow:0 0 0 10px #3ecf7a22; }
+  .talking #orb { border-color:var(--ink); box-shadow:0 0 0 14px #f3efe41c; }
+  .ringing #orb { animation:shake .5s infinite; }
+  @keyframes shake { 25% { transform:rotate(-5deg);} 75% { transform:rotate(5deg);} }
+  @media (prefers-reduced-motion:reduce) { .ringing #orb { animation:none; } }
+  #log { flex:1; min-height:120px; max-height:34dvh; overflow:auto; text-align:left; margin-bottom:20px; }
+  #log p { margin:0 0 10px; } #log .me { color:var(--dim); }
+  button, select, input { font:inherit; color:inherit; border-radius:14px; border:1px solid var(--line); background:#1c342d; padding:13px 16px; min-height:50px; }
+  button { cursor:pointer; font-weight:600; }
+  :focus-visible { outline:3px solid var(--ink); outline-offset:2px; }
+  .go { background:var(--go); border-color:var(--go); color:#07210f; width:100%; }
+  .stop { background:var(--stop); border-color:var(--stop); color:#240502; width:100%; }
+  .row { display:flex; gap:10px; margin-bottom:12px; } .row > * { flex:1; min-width:0; } .row button { flex:0 0 auto; }
+  label { display:block; text-align:left; color:var(--dim); font-size:15px; margin-bottom:12px; } label > * { width:100%; margin-top:4px; color:var(--ink); }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<main id="app" class="ringing">
+  <h1 id="who">Unknown number</h1>
+  <p id="status" role="status">is calling you</p>
+  <div id="orb" aria-hidden="true">📞</div>
+  <div id="log" aria-live="polite"></div>
+  <div id="before">
+    <label id="codeBox">Access code<input id="code" autocomplete="off" autocapitalize="off"></label>
+    <label>His voice
+      <select id="voice"><option value="weston">Voice 1</option><option value="vincent">Voice 2</option><option value="lucian">Voice 3</option><option value="gareth">Voice 4</option><option value="bram">Voice 5</option></select>
+    </label>
+    <button class="go" id="answer">Answer</button>
+  </div>
+  <div id="during" hidden>
+    <div class="row"><button id="cut">Tap to cut in</button></div>
+    <form class="row" id="typeForm"><input id="typed" placeholder="Or type what you say" aria-label="Type what you say" autocomplete="off" maxlength="500"><button>Say</button></form>
+    <button class="stop" id="hang">Hang up</button>
+  </div>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
+const GREETING = "Bro, where ARE you? I've got the painting, I'm in the toilet, and somebody is knocking!";
+let audio, source, rec, history, call = 0, busy = false, micOk = !!Rec, speakDone;
+
+$("code").value = decodeURIComponent(location.hash.slice(1)) || localStorage.code || "";
+$("codeBox").hidden = !!$("code").value;
+
+function mode(name, text) { $("app").className = name; $("status").textContent = text; }
+function line(who, text) {
+  const p = document.createElement("p");
+  p.className = who; p.textContent = (who === "me" ? "You: " : "Biggie: ") + text;
+  $("log").append(p); $("log").scrollTop = 1e9;
+}
+
+function play(buffer) {
+  return new Promise((done) => {
+    source = audio.createBufferSource();
+    source.buffer = buffer; source.connect(audio.destination);
+    speakDone = done; source.onended = done; source.start();
+  });
+}
+function decode({ rate, pcm }) {
+  const raw = atob(pcm), n = raw.length >> 1, buffer = audio.createBuffer(1, n, rate), out = buffer.getChannelData(0);
+  for (let i = 0; i < n; i++) out[i] = ((((raw.charCodeAt(i * 2) | (raw.charCodeAt(i * 2 + 1) << 8)) << 16) >> 16)) / 32768;
+  return buffer;
+}
+function phoneVoice(text) {
+  return new Promise((done) => {
+    if (!window.speechSynthesis) return done();
+    speakDone = done;
+    const u = new SpeechSynthesisUtterance(text);
+    u.onend = u.onerror = done; speechSynthesis.speak(u);
+  });
+}
+function quiet() {
+  try { source?.stop(); } catch {}
+  window.speechSynthesis?.cancel();
+  speakDone?.();
+}
+
+function listen(id) {
+  if (id !== call || busy) return;
+  if (!micOk) return mode("listening", "Type your reply below");
+  mode("listening", "Listening. Talk to him");
+  const mine = (rec = new Rec());
+  let heard = "", fatal = false;
+  mine.lang = navigator.language?.startsWith("en") ? navigator.language : "en-US";
+  mine.interimResults = true;
+  mine.onresult = (e) => {
+    heard = [...e.results].map((r) => r[0].transcript).join(" ").trim();
+    if (id === call && !busy) $("status").textContent = heard;
+  };
+  mine.onerror = (e) => {
+    fatal = ["not-allowed", "service-not-allowed", "audio-capture", "language-not-supported"].includes(e.error);
+  };
+  mine.onend = () => {
+    if (id !== call || busy || rec !== mine) return;
+    if (heard) return say(heard, id);
+    if (fatal) { micOk = false; return mode("listening", "No microphone access. Type below, or allow the mic and reload"); }
+    setTimeout(() => rec === mine && listen(id), 300);
+  };
+  try { mine.start(); } catch { micOk = false; listen(id); }
+}
+
+async function say(text, id) {
+  if (id !== call || busy) return;
+  busy = true;
+  try { rec?.abort(); } catch {}
+  line("me", text);
+  history.push({ role: "user", content: text.slice(0, 1000) });
+  mode("", "...");
+  const began = performance.now();
+  let data, code = 0;
+  try {
+    const res = await fetch("/api/talk", { method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ code: $("code").value, history, voice: $("voice").value }) });
+    code = res.status; data = await res.json();
+  } catch {}
+  if (id !== call) return;
+  if (code !== 200) {
+    history.pop(); busy = false;
+    if (code === 401) { delete localStorage.code; $("codeBox").hidden = false; return end("Wrong access code"); }
+    if (code === 429) return end("The free AI is busy or used up for today. Try again later");
+    mode("listening", "Bad line. Say that again");
+    return setTimeout(() => listen(id), 1200);
+  }
+  localStorage.code = $("code").value;
+  history.push({ role: "assistant", content: data.text });
+  line("him", data.text);
+  mode("talking", `Biggie (answered in ${((performance.now() - began) / 1000).toFixed(1)}s)`);
+  await (data.audio ? play(decode(data.audio)) : phoneVoice(data.text));
+  if (id !== call) return;
+  busy = false;
+  data.hangup ? end("Biggie hung up") : listen(id);
+}
+
+function end(why) {
+  call++; busy = false; quiet();
+  try { rec?.abort(); } catch {}
+  $("during").hidden = true; $("before").hidden = false; $("answer").textContent = "Call again";
+  $("orb").textContent = "📞"; mode("", why);
+}
+
+$("answer").onclick = async () => {
+  if (!$("code").value.trim()) { $("codeBox").hidden = false; return $("code").focus(); }
+  $("code").value = $("code").value.trim();
+  audio ||= new (window.AudioContext || window.webkitAudioContext)();
+  audio.resume();
+  const id = ++call;
+  busy = true; $("log").replaceChildren();
+  history = [{ role: "user", content: "(picks up the phone)" }, { role: "assistant", content: GREETING }];
+  $("before").hidden = true; $("during").hidden = false; $("who").textContent = "Biggie"; $("orb").textContent = "🖼️";
+  mode("talking", "Connected"); line("him", GREETING);
+  let greeting;
+  try { greeting = await audio.decodeAudioData(await (await fetch(`/voices/${$("voice").value}.mp3`)).arrayBuffer()); } catch {}
+  if (id !== call) return;
+  await (greeting ? play(greeting) : phoneVoice(GREETING));
+  if (id !== call) return;
+  busy = false; listen(id);
+};
+$("cut").onclick = quiet;
+$("hang").onclick = () => end("You hung up");
+$("typeForm").onsubmit = (e) => {
+  e.preventDefault();
+  const text = $("typed").value.trim();
+  if (!text || busy) return;
+  $("typed").value = ""; say(text, call);
+};
+</script>
+</body>
+</html>

@@ -46,3 +46,15 @@ Tests (no API key needed):
 ```bash
 pytest
 ```
+
+## Talk to Biggie in a browser
+
+`web/` is a small page for talking to a character by voice, without a phone number. The browser
+listens (Chrome works best), and OpenRouter's free models write and speak the replies.
+
+It needs two environment variables: `OPENROUTER_API_KEY`, and `ACCESS_CODE`, which visitors must
+enter. To run it locally:
+
+```bash
+cd web && ACCESS_CODE=test OPENROUTER_API_KEY=your-key npm run dev
+```
