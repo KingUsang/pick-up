@@ -119,19 +119,24 @@ const played = (h, turn) => new Promise((done) => (function look() {
   setTimeout(look, 40);
 })());
 
-/* ---- sound in: the caller's own line to Deepgram ---- */
+/* ---- sound in: the caller's own line to AssemblyAI ---- */
+const WORDS = ["Mama Bisi", "objection", "jollof", "abeg", "wahala", "oga", "sha", "abi", "wetin", "dey", "naira", "suya", "indomie", "garri", "egusi", "NEPA", "danfo", "okada"];
+const SCENE = "A Nigerian caller, speaking Nigerian English mixed with some Pidgin, argues a petty case on the phone before a judge called Mama Bisi. Typical matters: jollof rice eaten from the fridge, a borrowed phone charger, unanswered messages, noise, lateness, splitting a bill.";
 async function openEar(h) {
   const res = await fetch("/api/ear", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ code: h.code }) });
   if (!res.ok) throw new Error("listening is not set up");
   const { token } = await res.json();
-  const query = new URLSearchParams({ model: "flux-general-en", encoding: "linear16", sample_rate: mic.rate });
-  for (const word of ["Mama Bisi", "objection", "jollof", h.otherName].filter(Boolean)) query.append("keyterm", word);
-  const ear = new WebSocket(`wss://api.deepgram.com/v2/listen?${query}`, ["bearer", token]);
+  const query = new URLSearchParams({
+    token, speech_model: "assemblyai-stt-3-7-realtime-agent", encoding: "pcm_s16le", sample_rate: mic.rate,
+    prompt: SCENE, keyterms_prompt: JSON.stringify([...WORDS, h.otherName].filter(Boolean)),
+  });
+  if (h.context) query.set("agent_context", h.context);
+  const ear = new WebSocket(`wss://streaming.assemblyai.com/v3/ws?${query}`);
   ear.binaryType = "arraybuffer";
-  await new Promise((ok, no) => { ear.onopen = ok; ear.onerror = ear.onclose = () => no(new Error("the listening line did not open")); });
+  await new Promise((ok, no) => { ear.onmessage = ({ data }) => JSON.parse(data).type === "Begin" && ok(); ear.onerror = ear.onclose = () => no(new Error("the listening line did not open")); });
   ear.onerror = null;
   ear.onmessage = ({ data }) => hearing === h && typeof data === "string" && heard(h, JSON.parse(data));
-  ear.onclose = () => { if (hearing === h && h.ear === ear) { h.ear = null; reconnect(h); } };
+  ear.onclose = ({ code, reason }) => { console.log(`listening line closed ${code} ${reason}`); if (hearing === h && h.ear === ear) { h.ear = null; reconnect(h); } };
   h.ear = ear;
 }
 async function reconnect(h) {
@@ -150,11 +155,10 @@ async function openMic() {
 function closeMic() { mic?.stream.getTracks().forEach((t) => t.stop()); mic?.from.disconnect(); mic?.node.disconnect(); mic = null; }
 
 function heard(h, m) {
-  if (m.type === "Error") return console.error("deepgram", m.description);
-  if (m.type !== "TurnInfo") return;
+  if (m.type !== "Turn") return;
   const words = (m.transcript || "").trim();
   if (!words) return;
-  if (m.event === "EndOfTurn") {
+  if (m.end_of_turn) {
     // While the court talks, a lone "yes" or "mm" is just listening noises.
     if (h.busy && words.split(/\s+/).length < 2) return;
     return say(h, words);
@@ -162,6 +166,17 @@ function heard(h, m) {
   if (h.busy && words.split(/\s+/).length < 2) return;
   if (h.busy) interrupt(h);
   light("you"); status(words);
+}
+
+// What the court just said helps the listener make sense of the answer: food, not "fries".
+function remind(h, text) {
+  h.context = text.slice(-1700);
+  if (h.ear?.readyState === 1) h.ear.send(JSON.stringify({ type: "UpdateConfiguration", agent_context: h.context }));
+}
+function hangUpEar(ear) {
+  if (ear?.readyState !== 1) return;
+  ear.send(JSON.stringify({ type: "Terminate" }));
+  ear.close();
 }
 
 /* ---- the hearing ---- */
@@ -221,6 +236,7 @@ async function speakCourt(h) {
         const name = e.who === "judge" ? "Mama Bisi" : $("otherName").textContent;
         light(e.who); status(`${name} is talking`); write(name, e.text);
         h.lines.push((e.who === "judge" ? "JUDGE: " : "OTHER: ") + e.text);
+        remind(h, h.lines.map((line) => line.replace(/^\w+: /, "")).join(" "));
       }
       if (e.t === "sound") {
         if (!spoke) { spoke = true; console.log(`first sound after ${Math.round(performance.now() - began)}ms`); }
@@ -274,7 +290,7 @@ async function open(mode) {
 }
 function close() {
   const h = hearing; hearing = null;
-  if (h) { h.turn++; h.stop?.abort(); h.ear?.close(); }
+  if (h) { h.turn++; h.stop?.abort(); hangUpEar(h.ear); }
   silence(); closeMic(); $("court").hidden = true;
 }
 function adjourn(why) { close(); $("lobby").hidden = false; $("lobbyNote").textContent = why; }

@@ -1,6 +1,6 @@
 {
   "framework": null,
-  "functions": { "api/court.js": { "maxDuration": 60 }, "api/ear.js": { "maxDuration": 15 }, "api/voice.js": { "maxDuration": 30 } },
+  "functions": { "api/court.js": { "maxDuration": 60 }, "api/ear.js": { "maxDuration": 15 } },
   "headers": [
     { "source": "/(.*)", "headers": [
       { "key": "X-Robots-Tag", "value": "noindex" },

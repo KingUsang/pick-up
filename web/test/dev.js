@@ -8,7 +8,7 @@ import ear from "../api/ear.js";
 
 const root = join(import.meta.dirname, "..");
 const api = { "/api/court": court, "/api/ear": ear };
-const pages = { "/": ["index.html", "text/html; charset=utf-8"], "/ears.html": ["ears.html", "text/html; charset=utf-8"], "/mic.js": ["mic.js", "text/javascript"] };
+const pages = { "/": ["index.html", "text/html; charset=utf-8"], "/mic.js": ["mic.js", "text/javascript"] };
 http
   .createServer(async (req, res) => {
     const { pathname } = new URL(req.url, "http://x");

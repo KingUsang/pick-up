@@ -1,4 +1,4 @@
-// Gives the caller's browser a 30-second pass to open its own line to Deepgram. The key stays here.
+// Gives the caller's browser a short-lived pass to open its own line to AssemblyAI. The key stays here.
 import { allowed, listeningPass } from "../lib/services.js";
 
 export default async function handler(req, res) {

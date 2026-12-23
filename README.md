@@ -58,14 +58,14 @@ loud: sue someone and she calls them in, or answer a charge against you.
 | --- | --- |
 | `web/index.html`, `web/mic.js` | The call: microphone, voices, interruptions, verdict card |
 | `web/api/court.js` | One moment in court, streamed line by line with its voices |
-| `web/api/ear.js` | A 30-second pass so the browser can stream its microphone to Deepgram |
+| `web/api/ear.js` | A short-lived pass so the browser can stream its microphone to AssemblyAI |
 | `web/lib/cast.js` | Who is in court and what the judge may do. No scripted lines |
 | `web/lib/events.js` | The form the AI fills in, read as it streams |
-| `web/lib/services.js` | Gemini and Deepgram, including what happens when a model stalls |
+| `web/lib/services.js` | Gemini, Deepgram and AssemblyAI, including what happens when a model stalls |
 
-It needs `GEMINI_API_KEY`, `DEEPGRAM_API_KEY` (created with the **Member** role, which listening
-passes require), and `ACCESS_CODE`, which visitors must enter. To run it locally:
+It needs `GEMINI_API_KEY` (thinking), `DEEPGRAM_API_KEY` (voices), `ASSEMBLYAI_API_KEY` (listening) and
+`ACCESS_CODE`, which visitors must enter. To run it locally:
 
 ```bash
-cd web && ACCESS_CODE=test GEMINI_API_KEY=your-key DEEPGRAM_API_KEY=your-key npm run dev
+cd web && ACCESS_CODE=test GEMINI_API_KEY=your-key DEEPGRAM_API_KEY=your-key ASSEMBLYAI_API_KEY=your-key npm run dev
 ```

@@ -1,4 +1,4 @@
-// The outside services: Gemini thinks, Deepgram speaks and hands out listening passes.
+// The outside services: Gemini thinks, Deepgram speaks, AssemblyAI listens.
 import { timingSafeEqual } from "node:crypto";
 import { FORM, eventsFrom } from "./events.js";
 
@@ -106,13 +106,15 @@ export async function speak(text, voice, signal) {
   return res.body;
 }
 
+// The pass opens one listening line. Fifteen minutes is longer than any hearing, and stops a
+// forgotten tab from using up the credit.
 export async function listeningPass() {
-  const res = await fetch(`${DEEPGRAM}/auth/grant`, {
+  const res = await fetch("https://token.assemblyai.com/v1/token", {
     method: "POST",
-    headers: { authorization: `Token ${process.env.DEEPGRAM_API_KEY}`, "content-type": "application/json" },
-    body: JSON.stringify({ ttl_seconds: 30 }),
+    headers: { authorization: process.env.ASSEMBLYAI_API_KEY || "", "content-type": "application/json" },
+    body: JSON.stringify({ product: "streaming", expires_in_seconds: 60, max_session_duration_seconds: 900 }),
     signal: AbortSignal.timeout(8000),
   });
-  if (!res.ok) throw new ServiceError("deepgram pass", res.status, await res.text());
-  return (await res.json()).access_token;
+  if (!res.ok) throw new ServiceError("assemblyai pass", res.status, await res.text());
+  return (await res.json()).token;
 }
